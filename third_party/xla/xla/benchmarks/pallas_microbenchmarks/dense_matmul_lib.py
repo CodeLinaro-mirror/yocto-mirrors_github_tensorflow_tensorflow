@@ -20,6 +20,7 @@ from typing import Any, Callable, Sequence
 
 from absl import logging
 import jax
+from jax.experimental import layout
 from jax.experimental import pallas as pl
 from jax.experimental.pallas import tpu as pltpu
 import jax.numpy as jnp
@@ -163,8 +164,28 @@ def dense_matmul_kernel(
   def _target_fn(lhs, rhs):
     if lhs_mem == pltpu.VMEM:
       lhs = memory_utils.copy_to_vmem(lhs)
+    lhs_bits = jax.dtypes.itemsize_bits(lhs_dtype)
+    elems_per_word = 32 // lhs_bits
+    lanes = pltpu.get_tpu_info().num_lanes
+    sublanes = pltpu.get_tpu_info().num_sublanes
+    lhs = layout.with_layout_constraint(
+        lhs,
+        layout.Layout(
+            major_to_minor=tuple(range(0, lhs.ndim)),
+            tiling=((elems_per_word * sublanes, lanes), (elems_per_word, 1)),
+        ),
+    )
     if rhs_mem == pltpu.VMEM:
       rhs = memory_utils.copy_to_vmem(rhs)
+    rhs_bits = jax.dtypes.itemsize_bits(rhs_dtype)
+    elems_per_word = 32 // rhs_bits
+    rhs = layout.with_layout_constraint(
+        rhs,
+        layout.Layout(
+            major_to_minor=tuple(range(0, rhs.ndim)),
+            tiling=((elems_per_word * sublanes, lanes), (elems_per_word, 1)),
+        ),
+    )
     return pallas_func(lhs, rhs)
 
   return _target_fn.lower(

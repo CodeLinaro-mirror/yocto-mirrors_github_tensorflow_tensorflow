@@ -192,5 +192,26 @@ TEST(CpuTopologyDescriptionTest, ProcessIdAndIndexOnProcess) {
                    .ok());
 }
 
+TEST(CpuTopologyDescriptionTest, GetDefaultLayout) {
+  std::vector<CpuTopology::CpuDevice> cpu_devices = {{0, 0}};
+  xla::cpu::TargetMachineOptions target_machine_options(
+      /*triple=*/"triple", /*cpu=*/"cpu", /*features=*/"");
+  CpuTopologyDescription topology(
+      xla::CpuId(), "cpu", "1.0",
+      CpuTopology(cpu_devices, target_machine_options));
+
+  const Shape s4_shape = ShapeUtil::MakeShape(S4, {2, 2});
+  ASSERT_OK_AND_ASSIGN(Layout s4_layout,
+                       topology.GetDefaultLayout(s4_shape.element_type(),
+                                                 s4_shape.dimensions()));
+  EXPECT_EQ(s4_layout.element_size_in_bits(), 4);
+
+  const Shape f32_shape = ShapeUtil::MakeShape(F32, {2, 3});
+  ASSERT_OK_AND_ASSIGN(Layout f32_layout,
+                       topology.GetDefaultLayout(f32_shape.element_type(),
+                                                 f32_shape.dimensions()));
+  EXPECT_EQ(f32_layout.element_size_in_bits(), 0);
+}
+
 }  // namespace
 }  // namespace xla

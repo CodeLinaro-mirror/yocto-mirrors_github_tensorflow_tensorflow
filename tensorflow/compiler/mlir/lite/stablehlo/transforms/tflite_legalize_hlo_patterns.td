@@ -31,9 +31,18 @@ def CreateTFLCastToInt32Op : NativeCodeCall<
 def ConstDefaultResultAccuracyAttr :
   ConstantAttr<MHLO_ResultAccuracyAttr, "::mlir::mhlo::ResultAccuracyMode::DEFAULT">;
 
+def IsBuildableWithArithConstant : Constraint<
+  CPred<"$0.getType() == $1.getType() && ::mlir::arith::ConstantOp::isBuildableWith($0, $0.getType())">
+>;
+
 def : Pat<
   (MHLO_ConstantOp:$output $value),
   (Arith_ConstantOp $value),
+  [(IsBuildableWithArithConstant $value, $output)]>;
+
+def : Pat<
+  (MHLO_ConstantOp:$output $value),
+  (TFL_ConstOp $value),
   [(TFL_TensorOf<[AnyType]> $output)]>;
 
 

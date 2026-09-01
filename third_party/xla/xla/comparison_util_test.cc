@@ -19,6 +19,7 @@ limitations under the License.
 #include <limits>
 
 #include <gtest/gtest.h>
+#include "absl/status/status_matchers.h"
 #include "xla/hlo/testlib/test.h"
 #include "xla/types.h"
 #include "xla/xla_data.pb.h"
@@ -26,6 +27,7 @@ limitations under the License.
 namespace xla {
 namespace {
 
+using ::absl_testing::IsOkAndHolds;
 using ::testing::Eq;
 
 TEST(Comparison, FloatsDefaultToPartialOrder) {
@@ -166,14 +168,22 @@ TEST(Comparison, Inverse) {
 TEST(Comparison, ToString) {
   EXPECT_EQ(
       Comparison(Comparison::Direction::kLt, PrimitiveType::F32).ToString(),
-      ".LT.F32.PARTIALORDER");
+      ".LT.F32.PARTIAL");
   EXPECT_EQ(
       Comparison(Comparison::Direction::kEq, PrimitiveType::S8).ToString(),
-      ".EQ.S8.TOTALORDER");
+      ".EQ.S8.TOTAL");
 
   EXPECT_EQ(Comparison(Comparison::Direction::kGe, PrimitiveType::C128)
                 .ToString("_1_", "_2_", "_3_"),
-            "_1_GE_2_C128_3_PARTIALORDER");
+            "_1_GE_2_C128_3_PARTIAL");
+}
+
+TEST(Comparison, StringToComparisonOrder) {
+  EXPECT_THAT(StringToComparisonOrder("TOTAL"),
+              IsOkAndHolds(Comparison::Order::kTotal));
+  EXPECT_THAT(StringToComparisonOrder("PARTIAL"),
+              IsOkAndHolds(Comparison::Order::kPartial));
+  EXPECT_FALSE(StringToComparisonOrder("INVALID").ok());
 }
 
 TEST(Comparison, TotalOrderFloatComparison) {
